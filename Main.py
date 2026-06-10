@@ -79,12 +79,16 @@ def criptografar_senha(senha):
 banco_dados = carregar_banco()
 
 # ==========================================
-# CONTROLE DE SESSÃO DO USUÁRIO ATUAL
+# CONTROLE DE SESSÃO E INICIALIZAÇÃO DE ESTADO
 # ==========================================
 if "usuario_logado" not in st.session_state:
     st.session_state.usuario_logado = None
+
 if "dados_usuario" not in st.session_state:
     st.session_state.dados_usuario = {"jogos": [], "rotinas": [], "farms": [], "eventos_calendario": []}
+
+if "id_contador" not in st.session_state:
+    st.session_state.id_contador = 100
 
 if "ano_atual" not in st.session_state:
     st.session_state.ano_atual = datetime.date.today().year
@@ -153,7 +157,7 @@ with st.sidebar:
         )
 
 # ==========================================
-# S MANIPULAÇÃO DE DADOS ISOLADOS POR USUÁRIO
+# FUNÇÃO DE SINCRONIZAÇÃO DE DADOS
 # ==========================================
 def atualizar_dados_no_banco():
     if st.session_state.usuario_logado:
@@ -195,7 +199,6 @@ elif modulo == "Gerenciar Meus Jogos":
                 with c_del:
                     if st.button("Remover", key=f"del_j_{jogo}"):
                         st.session_state.dados_usuario["jogos"].remove(jogo)
-                        # Limpeza em cascata no painel deste usuario
                         st.session_state.dados_usuario["rotinas"] = [r for r in st.session_state.dados_usuario["rotinas"] if r["jogo"] != jogo]
                         st.session_state.dados_usuario["farms"] = [f for f in st.session_state.dados_usuario["farms"] if f["jogo"] != jogo]
                         st.session_state.dados_usuario["eventos_calendario"] = [e for e in st.session_state.dados_usuario["eventos_calendario"] if e["jogo"] != jogo]
@@ -273,7 +276,7 @@ elif modulo == "Agenda e Cronogramas":
                 c_ev_txt, c_ev_del = st.columns([3, 1])
                 with c_ev_txt:
                     st.write(f"Dia {e['data'][-2:]} | {e['jogo']}: {e['titulo']}")
-                with c_ev_del:
+                with c_del:
                     if st.button("X", key=f"del_ev_{e['data']}_{e['titulo']}"):
                         st.session_state.dados_usuario["eventos_calendario"].remove(e)
                         atualizar_dados_no_banco()
@@ -297,7 +300,7 @@ elif modulo == "Rotinas Diarias e Semanais":
                 t_rot = st.selectbox("Frequencia", ["Diaria", "Semanal"])
                 
             if st.form_submit_button("Inserir Rotina") and n_rot:
-                st.session_state.id_contador += 1
+                st.session_state.id_contador = int(st.session_state.id_contador) + 1
                 st.session_state.dados_usuario["rotinas"].append({
                     "id": st.session_state.id_contador,
                     "jogo": j_rot,
@@ -329,7 +332,7 @@ elif modulo == "Rotinas Diarias e Semanais":
                     
     with col_concluidas:
         st.subheader("Concluidas")
-        concluidas = [r for r in st.session_state.dados_usuario["rotinas"] if r["status"] == "Concluido"]
+        concluidas = [r for r in st.session_state.dados_usuario["concluidas"] if r["status"] == "Concluido"] if "concluidas" in st.session_state.dados_usuario else [r for r in st.session_state.dados_usuario["rotinas"] if r["status"] == "Concluido"]
         if not concluidas:
             st.caption("Nenhuma atividade concluida nesta sessao.")
         else:
@@ -339,7 +342,10 @@ elif modulo == "Rotinas Diarias e Semanais":
                     st.markdown(f"~~**[{r['jogo']}]** {r['nome']}~~")
                 with c_del:
                     if st.button("Excluir", key=f"del_rot_{r['id']}"):
-                        st.session_state.dados_usuario["rotinas"].remove(r)
+                        if r in st.session_state.dados_usuario["rotinas"]:
+                            st.session_state.dados_usuario["rotinas"].remove(r)
+                        elif "concluidas" in st.session_state.dados_usuario and r in st.session_state.dados_usuario["concluidas"]:
+                            st.session_state.dados_usuario["concluidas"].remove(r)
                         atualizar_dados_no_banco()
                         st.rerun()
 
@@ -361,7 +367,7 @@ elif modulo == "Objetivos de Farm":
                 m_farm = st.number_input("Quantidade Necessaria", min_value=1, value=1, step=1)
                 
             if st.form_submit_button("Adicionar Alvo") and n_farm:
-                st.session_state.id_contador += 1
+                st.session_state.id_contador = int(st.session_state.id_contador) + 1
                 st.session_state.dados_usuario["farms"].append({
                     "id": st.session_state.id_contador,
                     "jogo": j_farm,
